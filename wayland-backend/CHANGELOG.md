@@ -25,6 +25,8 @@
 - client/sys: Send destructor requests with `WL_MARSHAL_FLAG_DESTROY`, so the
   proxy is destroyed under the same libwayland lock and the server cannot reuse
   its id before the client frees it.
+- server/rs: Only send `wl_registry.global_remove` to clients for which `can_view`
+  is true, like `sys`
 
 #### Changes
 - rs: Log dates with format matching `libwayland` 1.26
