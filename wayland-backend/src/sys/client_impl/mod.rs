@@ -546,36 +546,49 @@ impl InnerBackend {
         &NULL
     }
 
-    fn destroy_object_inner(&self, mut guard: MutexGuard<ConnectionState>, id: &ObjectId) {
+    fn destroy_object_inner(&self, guard: MutexGuard<ConnectionState>, id: &ObjectId) {
         let InnerObjectId::Proxy(proxy) = &id.id else {
             return;
         };
-        if let Some(ref alive) = proxy.alive {
-            // SAFTETY: the udata_ptr must be valid as we are in a rust-managed object, and we are done with using udata
-            let udata = unsafe {
-                ffi_dispatch!(wayland_client_handle(), wl_proxy_get_user_data, proxy.ptr.as_ptr())
-            };
-            if udata.is_null() {
-                panic!("NULL user data on object {id:?}");
-            }
-            unsafe {
-                ffi_dispatch!(
-                    wayland_client_handle(),
-                    wl_proxy_set_user_data,
-                    proxy.ptr.as_ptr(),
-                    std::ptr::null_mut()
-                );
-            }
-            let udata = unsafe { Box::from_raw(udata as *mut ProxyUserData) };
-            alive.store(false, Ordering::Release);
-            guard.known_proxies.remove(&proxy.ptr);
-            drop(guard);
-            udata.data.destroyed(id);
-        }
-
+        let udata = Self::detach_user_data(guard, id);
         unsafe {
             ffi_dispatch!(wayland_client_handle(), wl_proxy_destroy, proxy.ptr.as_ptr());
         }
+        if let Some(udata) = udata {
+            udata.data.destroyed(id);
+        }
+    }
+
+    /// Take the user data off a rust-managed proxy and mark it dead, leaving the
+    /// destruction of the proxy itself to the caller.
+    fn detach_user_data(
+        mut guard: MutexGuard<ConnectionState>,
+        id: &ObjectId,
+    ) -> Option<Box<ProxyUserData>> {
+        let InnerObjectId::Proxy(proxy) = &id.id else {
+            return None;
+        };
+        let alive = proxy.alive.as_ref()?;
+        // SAFTETY: the udata_ptr must be valid as we are in a rust-managed object, and we are done with using udata
+        let udata = unsafe {
+            ffi_dispatch!(wayland_client_handle(), wl_proxy_get_user_data, proxy.ptr.as_ptr())
+        };
+        if udata.is_null() {
+            panic!("NULL user data on object {id:?}");
+        }
+        unsafe {
+            ffi_dispatch!(
+                wayland_client_handle(),
+                wl_proxy_set_user_data,
+                proxy.ptr.as_ptr(),
+                std::ptr::null_mut()
+            );
+        }
+        let udata = unsafe { Box::from_raw(udata as *mut ProxyUserData) };
+        alive.store(false, Ordering::Release);
+        guard.known_proxies.remove(&proxy.ptr);
+        drop(guard);
+        Some(udata)
     }
 
     pub fn destroy_object(&self, id: &ObjectId) -> Result<(), InvalidId> {
@@ -747,6 +760,31 @@ impl InnerBackend {
                 }
                 Argument::NewId(_) => Argument::NewId(&None),
             });
+        }
+
+        // Send a destructor and destroy its proxy under a single libwayland lock. If the
+        // lock is released in between, another thread sharing the connection can flush the
+        // request, the server can reuse the id for a new object, and reading that event
+        // fails with "not a valid new object id" while the old proxy still holds the id.
+        if message_desc.is_destructor && child_spec.is_none() {
+            let sender = ObjectId { id: id.clone() };
+            let udata = Self::detach_user_data(guard, &sender);
+            unsafe {
+                ffi_dispatch!(
+                    wayland_client_handle(),
+                    wl_proxy_marshal_array_flags,
+                    proxy.ptr.as_ptr(),
+                    opcode as u32,
+                    std::ptr::null(),
+                    parent_version,
+                    WL_MARSHAL_FLAG_DESTROY,
+                    argument_list.args.as_mut_ptr(),
+                );
+            }
+            if let Some(udata) = udata {
+                udata.data.destroyed(&sender);
+            }
+            return Ok(Self::null_id().clone());
         }
 
         let ret = if child_spec.is_none() {

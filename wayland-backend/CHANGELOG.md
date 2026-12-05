@@ -22,6 +22,9 @@
 - client/sys: Make `ReadEventsGuard` impl `Send+Sync`, like `rs` backend
 - client/sys: Fix double mutex lock in `set_data`
 - client/rs: Don't return `WouldBlock` on `ReadEventsGuard::read`, like `sys`
+- client/sys: Send destructor requests with `WL_MARSHAL_FLAG_DESTROY`, so the
+  proxy is destroyed under the same libwayland lock and the server cannot reuse
+  its id before the client frees it.
 
 #### Changes
 - rs: Log dates with format matching `libwayland` 1.26

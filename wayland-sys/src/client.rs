@@ -12,6 +12,9 @@ use super::common::*;
 use std::os::raw::{c_char, c_int, c_void};
 
 pub enum wl_proxy {}
+
+/// Flag for `wl_proxy_marshal_array_flags`: destroy the proxy along with sending the request.
+pub const WL_MARSHAL_FLAG_DESTROY: u32 = 1 << 0;
 pub enum wl_display {}
 pub enum wl_event_queue {}
 
@@ -55,6 +58,7 @@ external_library!(WaylandClient, "wayland-client",
         fn wl_proxy_marshal_array_constructor(*mut wl_proxy, u32, *mut wl_argument, *const wl_interface) -> *mut wl_proxy,
         fn wl_proxy_marshal_array_constructor_versioned(*mut wl_proxy, u32, *mut wl_argument, *const wl_interface, u32) -> *mut wl_proxy,
         fn wl_proxy_marshal_array(*mut wl_proxy, u32, *mut wl_argument ) -> (),
+        fn wl_proxy_marshal_array_flags(*mut wl_proxy, u32, *const wl_interface, u32, u32, *mut wl_argument) -> *mut wl_proxy,
         fn wl_proxy_set_user_data(*mut wl_proxy, *mut c_void) -> (),
         fn wl_proxy_get_user_data(*mut wl_proxy) -> *mut c_void,
         fn wl_proxy_get_id(*mut wl_proxy) -> u32,
