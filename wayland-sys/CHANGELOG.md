@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+#### Additions
+
+- Client: `wl_proxy_marshal_array_flags` and `WL_MARSHAL_FLAG_DESTROY`
+  (libwayland-client 1.20 or newer).
+
 ## 0.31.1 -- 2023-07-13
 
 #### Bugfixes
