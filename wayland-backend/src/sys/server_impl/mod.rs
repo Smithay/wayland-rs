@@ -356,7 +356,7 @@ impl<D> InnerBackend<D> {
             panic!("[wayland-backend-sys] libwayland reported an allocation failure.");
         }
 
-        #[cfg(feature = "log")]
+        #[cfg(all(feature = "log", feature = "server_system"))]
         unsafe {
             ffi_dispatch!(
                 wayland_server_handle(),
@@ -1799,7 +1799,7 @@ unsafe extern "C" fn resource_destructor<D: 'static>(resource: *mut wl_resource)
     }
 }
 
-#[cfg(feature = "log")]
+#[cfg(all(feature = "log", feature = "server_system"))]
 unsafe extern "C" {
     fn wl_log_trampoline_to_rust_server(fmt: *const std::os::raw::c_char, list: *const c_void);
 }
