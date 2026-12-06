@@ -62,3 +62,64 @@ pub mod text_input {
         );
     }
 }
+
+pub mod cutouts {
+    //! This protocol describes the areas of a toplevel that are cut out.
+    #[allow(missing_docs)]
+    pub mod v1 {
+        wayland_protocol!(
+            "./protocols/xx-cutouts/xx-cutouts-v1.xml",
+            []
+        );
+    }
+}
+
+pub mod fractional_scale {
+    //! This protocol allows compositors and clients to communicate the
+    //! coordinate space their surfaces act in.
+    #[allow(missing_docs)]
+    pub mod v2 {
+        wayland_protocol!(
+            "./protocols/xx-fractional-scale/xx-fractional-scale-v2.xml",
+            []
+        );
+    }
+}
+
+pub mod hotkey {
+    //! This protocol lets a client bind, and freely reconfigure, its own global hotkeys.
+    #[allow(missing_docs)]
+    pub mod v1 {
+        wayland_protocol!(
+            "./protocols/xx-hotkey/xx-hotkey-v1.xml",
+            []
+        );
+    }
+}
+
+pub mod image_capture_color_management {
+    //! This protocol provides extensions to the ext-image-copy-capture protocols for different
+    //! color spaces.
+    #[allow(missing_docs)]
+    pub mod v1 {
+        wayland_protocol!(
+            "./protocols/xx-image-capture-color-management/xx-image-capture-color-management-v1.xml",
+            [
+                wayland_protocols::wp::color_management::v1,
+                wayland_protocols::ext::image_copy_capture::v1,
+                wayland_protocols::ext::image_capture_source::v1
+            ]
+        );
+    }
+}
+
+pub mod zones {
+    //! This protocol provides a way for clients to create and add toplevel windows to "zones".
+    #[allow(missing_docs)]
+    pub mod v1 {
+        wayland_protocol!(
+            "./protocols/xx-zones/xx-zones-v1.xml",
+            [wayland_protocols::xdg::shell]
+        );
+    }
+}

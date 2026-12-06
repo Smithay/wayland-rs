@@ -6,6 +6,7 @@
     Copyright © 2015, 2016 Jan Arne Petersen
     Copyright © 2017, 2018 Red Hat, Inc.
     Copyright © 2018       Purism SPC
+    Copyright © 2025       DorotaC
 
     Permission to use, copy, modify, distribute, and sell this
     software and its documentation for any purpose is hereby granted
@@ -47,7 +48,7 @@
     interface version number is reset.
   </description>
 
-  <interface name="xx_text_input_v3" version="2">
+  <interface name="xx_text_input_v3" version="3">
     <description summary="text input">
       The xx_text_input_v3 interface represents text input and input methods
       associated with a seat. It provides enter/leave events to follow the
@@ -170,7 +171,7 @@
 
     <enum name="change_cause">
       <description summary="text change reason">
-        Reason for the change of surrounding text or cursor posision.
+        Reason for the change of surrounding text or cursor position.
       </description>
       <entry name="input_method" value="0" summary="input method caused the change"/>
       <entry name="other" value="1" summary="something else than the input method caused the change"/>
@@ -181,7 +182,7 @@
         Tells the compositor why the text surrounding the cursor changed.
 
         Whenever the client detects an external change in text, cursor, or
-        anchor posision, it must issue this request to the compositor. This
+        anchor position, it must issue this request to the compositor. This
         request is intended to give the input method a chance to update the
         preedit text in an appropriate way, e.g. by removing it when the user
         starts typing with a keyboard.
@@ -388,6 +389,11 @@
 
         Before_length and after_length are the number of bytes before and after
         the current cursor index (excluding the selection) to delete.
+        
+        If text is selected, it must be deleted.
+
+        If indices exceed the available text boundaries, they should be adjusted to fit in boundaries and deletion reattempted.
+        If indices do not lie on byte boundaries, then the text input client should delete at least that many bytes. In this case, the client decides the end point, but a character boundary same as when deleting using the keyboard is recommended.
 
         If a preedit text is present, in effect before_length is counted from
         the beginning of it, and after_length from its end (see done event
@@ -428,7 +434,7 @@
         The cursor and anchor arguments can also take the following special values:
         BEGINNING := 0x8000_0000 = i32::MIN
         END := 0x7fff_ffff = i32::MAX
-        meaning, respectively, the beginning and the end of of all text in the input field.
+        meaning, respectively, the beginning and the end of all text in the input field.
 
         Values set with this event are double-buffered. They must be applied
         and reset to initial on the next commit request.
@@ -460,6 +466,12 @@
         7. Place cursor inside preedit text.
         8. Perform the requested action.
 
+        Serial handling starting version 2:
+        
+        The argument "serial" is ignored.
+
+        Serial handling version 1:
+        
         The serial number reflects the last state of the xx_text_input_v3
         object known to the compositor. The value of the serial argument must
         be equal to the number of commit requests already issued on that object.
@@ -479,6 +491,11 @@
       <description summary="action">
         A possible action to perform on a text input.
       </description>
+      <entry name="none" value="1">
+        <description summary="no action">
+          This enum value exists only to provide a default to make double-buffering implementation easier. It should not be used explicitly.
+        </description>
+      </entry>
       <!-- Notably missing: moving cursor, deleting and setting a selection. They are nicer to use as part of the text manipulation interface: ranges can be selected there.
       Exceptions: the IME doesn't know where lines start or end. The IME will not get to see the entire 4MB document so it can't select all through the text interface. But this doesn't seem urgent. -->
 
@@ -553,7 +570,7 @@
     </request>
   </interface>
 
-  <interface name="xx_text_input_manager_v3" version="2">
+  <interface name="xx_text_input_manager_v3" version="3">
     <description summary="text input manager">
       A factory for text-input objects. This object is a global singleton.
     </description>
