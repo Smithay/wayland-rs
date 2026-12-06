@@ -279,7 +279,7 @@ impl InnerBackend {
         };
 
         // set the log trampoline
-        #[cfg(feature = "log")]
+        #[cfg(all(feature = "log", feature = "client_system"))]
         unsafe {
             ffi_dispatch!(
                 wayland_client_handle(),
@@ -1154,7 +1154,7 @@ unsafe extern "C" fn dispatcher_func(
     0
 }
 
-#[cfg(feature = "log")]
+#[cfg(all(feature = "log", feature = "client_system"))]
 unsafe extern "C" {
     fn wl_log_trampoline_to_rust_client(fmt: *const std::os::raw::c_char, list: *const c_void);
 }
