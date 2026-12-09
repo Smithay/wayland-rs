@@ -33,53 +33,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-          restore-keys: ${{ runner.os }}-cargo-registry-
-
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
 
-      - name: Get cargo-cache latest version
-        id: cargocacheversion
-        run: echo "version=$(cargo search 'cargo-cache' --limit 1 | head -n 1 | cut -d ' ' -f 3 | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
-
-      - name: Cargo binaries cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin/cargo-cache
-            ~/.cargo/.crates.toml
-            ~/.cargo/.crates2.json
-          key: ${{ runner.os }}-cargo-binaries-${{ steps.cargocacheversion.outputs.version }}
-
-      - name: Install cargo-cache
-        run: cargo install cargo-cache --version ${{ steps.cargocacheversion.outputs.version }}
-
-      - name: Clean cargo cache of old items
-        run: cargo cache clean-unref
-
-      - name: Get rustc version for caching
-        id: rustcversion
-        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> $GITHUB_OUTPUT
-
-      - name: Build cache
-        uses: actions/cache@v5
-        with:
-          path: target
-          key: ${{ runner.os }}-clippy-${{ steps.rustcversion.outputs.version }}-${{ hashFiles('**/Cargo.toml') }}
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
 
       - name: System dependencies
         run: sudo apt-get install libwayland-dev
@@ -111,21 +71,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@nightly
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
 
       - name: System dependencies
         run: sudo apt-get install libwayland-dev
@@ -147,31 +99,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@1.86.0
 
-      - name: Get rustc version for caching
-        id: rustcversion
-        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> $GITHUB_OUTPUT
-
-      - name: Build cache
-        uses: actions/cache@v5
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
         with:
-          path: target
-          key: ${{ runner.os }}-test-${{ steps.rustcversion.outputs.version }}-${{ hashFiles('**/Cargo.toml') }}
+          cache-targets: false
 
       - name: System dependencies
         run: sudo apt-get install libwayland-dev
@@ -192,21 +126,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@nightly
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
 
       - name: System dependencies
         run: sudo apt-get install meson
@@ -237,23 +163,15 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-redox
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
 
       - name: Check
         run: cargo check --target x86_64-unknown-redox -p wayland-client -p wayland-server
@@ -270,19 +188,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
-
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
 
       - name: System dependencies
         run: sudo apt-get install libwayland-dev
@@ -312,6 +217,11 @@ jobs:
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
           key: ${{ runner.os }}-grcov-${{ steps.grcovversion.outputs.version }}
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
 
       - name: Install grcov
         run: cargo install grcov --version ${{ steps.grcovversion.outputs.version }}
@@ -349,19 +259,6 @@ jobs:
         with:
           submodules: recursive
       
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
-      
       - name: System dependencies
         run: sudo apt-get install libwayland-dev
       
@@ -378,15 +275,6 @@ jobs:
       - name: Get grcov latest version
         id: grcovversion
         run: echo "version=$(cargo search 'grcov' --limit 1 | head -n 1 | cut -d ' ' -f 3 | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
-      
-      - name: grcov cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin/grcov
-            ~/.cargo/.crates.toml
-            ~/.cargo/.crates2.json
-          key: ${{ runner.os }}-grcov-${{ steps.grcovversion.outputs.version }}
 
       - name: Install grcov
         run: cargo install grcov --version ${{ steps.grcovversion.outputs.version }}
@@ -418,18 +306,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Get date for registry cache
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-
-      - name: Cargo registry cache
-        uses: actions/cache@v5
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-registry-${{ steps.date.outputs.date }}
+          cache-targets: false
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
