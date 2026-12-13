@@ -838,6 +838,11 @@ macro_rules! delegate_dispatch {
 /// // Ignore all events for this interface:
 /// delegate_noop!(ExampleApp: ignore wl_data_offer::WlDataOffer);
 ///
+/// // You can also specify data type:
+/// struct Foo;
+///
+/// delegate_noop!(ExampleApp: ignore wl_data_off::WlDataOffer, UserData = Foo);
+///
 /// // This interface should not emit events:
 /// delegate_noop!(ExampleApp: wl_subcompositor::WlSubcompositor);
 /// ```
@@ -846,7 +851,11 @@ macro_rules! delegate_dispatch {
 #[macro_export]
 macro_rules! delegate_noop {
     ($(@< $( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+ >)? $dispatch_from: ty : $interface: ty) => {
-        impl$(< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $crate::Dispatch<$interface, ()> for $dispatch_from {
+        $crate::delegate_noop!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $dispatch_from : $interface, UserData = ());
+    };
+
+    ($(@< $( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+ >)? $dispatch_from: ty : $interface: ty, UserData = $user_data: ty) => {
+        impl$(< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $crate::Dispatch<$interface, $user_data> for $dispatch_from {
             fn event(
                 _: &mut Self,
                 _: &$interface,
@@ -861,7 +870,11 @@ macro_rules! delegate_noop {
     };
 
     ($(@< $( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+ >)? $dispatch_from: ty : ignore $interface: ty) => {
-        impl$(< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $crate::Dispatch<$interface, ()> for $dispatch_from {
+        $crate::delegate_noop!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $dispatch_from : ignore $interface, UserData = ());
+    };
+
+    ($(@< $( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+ >)? $dispatch_from: ty : ignore $interface: ty, UserData = $user_data: ty) => {
+        impl$(< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $crate::Dispatch<$interface, $user_data> for $dispatch_from {
             fn event(
                 _: &mut Self,
                 _: &$interface,
