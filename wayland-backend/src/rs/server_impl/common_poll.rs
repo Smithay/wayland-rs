@@ -275,13 +275,24 @@ impl<D> InnerBackend<D> {
                             client.send_delete_id(object_id);
                         }
                     }
+                    let mut orphaned_child = None;
                     match (created_id, ret) {
                         (Some(child_id), Some(child_data)) => {
+                            let mut child_data = Some(child_data);
                             if let Ok(client) = state.clients.get_client_mut(client_id) {
-                                client
-                                    .map
-                                    .with(child_id.id, |obj| obj.data.user_data = child_data)
-                                    .unwrap();
+                                let _ = client.map.with(child_id.id, |obj| {
+                                    if obj.data.serial == child_id.serial {
+                                        if let Some(child_data) = child_data.take() {
+                                            obj.data.user_data = child_data;
+                                        }
+                                    }
+                                });
+                            }
+                            // The callback destroyed the object it was creating (for example by
+                            // sending a destructor event on it), so the returned object data was
+                            // never stored and must be notified of the destruction.
+                            if let Some(child_data) = child_data {
+                                orphaned_child = Some((child_data, child_id));
                             }
                         }
                         (None, None) => {}
@@ -305,6 +316,14 @@ impl<D> InnerBackend<D> {
                     // dropping the object calls destructors from which users could call into wayland-backend again.
                     // so lets release and relock the state again, to avoid a deadlock
                     std::mem::drop(state);
+                    if let Some((child_data, child_id)) = orphaned_child {
+                        child_data.destroyed(
+                            &handle.clone(),
+                            data,
+                            &ClientId { id: client_id },
+                            &ObjectId { id: child_id },
+                        );
+                    }
                     std::mem::drop(object);
                     state = self.state.lock().unwrap();
                 }
@@ -320,8 +339,27 @@ impl<D> InnerBackend<D> {
                     );
                     // acquire the lock again and continue
                     state = self.state.lock().unwrap();
+                    let mut child_data = Some(child_data);
                     if let Ok(client) = state.clients.get_client_mut(client) {
-                        client.map.with(object.id, |obj| obj.data.user_data = child_data).unwrap();
+                        let _ = client.map.with(object.id, |obj| {
+                            if obj.data.serial == object.serial {
+                                if let Some(child_data) = child_data.take() {
+                                    obj.data.user_data = child_data;
+                                }
+                            }
+                        });
+                    }
+                    // The handler destroyed the object it was binding, so the returned object
+                    // data was never stored and must be notified of the destruction.
+                    if let Some(child_data) = child_data {
+                        std::mem::drop(state);
+                        child_data.destroyed(
+                            &handle.clone(),
+                            data,
+                            &ClientId { id: client },
+                            &ObjectId { id: object },
+                        );
+                        state = self.state.lock().unwrap();
                     }
                 }
             }
