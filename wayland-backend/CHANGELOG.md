@@ -25,6 +25,12 @@
 - client/sys: Send destructor requests with `WL_MARSHAL_FLAG_DESTROY`, so the
   proxy is destroyed under the same libwayland lock and the server cannot reuse
   its id before the client frees it.
+- server/sys: Fix use-after-free when an object is destroyed by the request or
+  global bind that creates it (for example by sending a destructor event on it).
+  The returned object data now receives `ObjectData::destroyed`.
+- server/rs: Don't panic when an object is destroyed by the request or global
+  bind that creates it, and call `ObjectData::destroyed` on the returned object
+  data, like `sys`.
 
 #### Changes
 - rs: Log dates with format matching `libwayland` 1.26
