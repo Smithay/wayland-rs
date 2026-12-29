@@ -54,6 +54,7 @@ mod interfaces {
     );
 }
 
+mod created_object_destroyed;
 mod destroy_object;
 mod destructors;
 mod many_args;

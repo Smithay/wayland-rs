@@ -1532,12 +1532,27 @@ unsafe extern "C" fn global_bind<D: 'static>(
         let obj_data = global_udata.handler.clone().bind(
             &Handle { handle: InnerHandle { state: state_arc.clone() } },
             data,
-            &ClientId { id: client_id },
+            &ClientId { id: client_id.clone() },
             &GlobalId { id: global_id },
-            &ObjectId { id: object_id },
+            &ObjectId { id: object_id.clone() },
         );
-        // Safety: udata was just created, it is valid
-        unsafe { (*udata).data = obj_data };
+        let alive = matches!(
+            &object_id,
+            InnerObjectId::Resource(resource) if resource.alive.load(Ordering::Acquire)
+        );
+        if alive {
+            // Safety: the resource is still alive, so its user data has not been freed
+            unsafe { (*udata).data = obj_data };
+        } else {
+            // The handler destroyed the object it was binding, which already freed its user
+            // data. The returned object data was never stored, so notify it of the destruction.
+            obj_data.destroyed(
+                &Handle { handle: InnerHandle { state: state_arc.clone() } },
+                data,
+                &ClientId { id: client_id },
+                &ObjectId { id: object_id },
+            );
+        }
     })
 }
 
@@ -1734,9 +1749,30 @@ unsafe extern "C" fn resource_dispatcher<D: 'static>(
     }
 
     match (created, ret) {
-        (Some((_, child_udata_ptr)), Some(child_data)) => unsafe {
-            (*child_udata_ptr).data = child_data;
-        },
+        (Some((child_id, child_udata_ptr)), Some(child_data)) => {
+            let child_alive = matches!(
+                &child_id,
+                InnerObjectId::Resource(child) if child.alive.load(Ordering::Acquire)
+            );
+            if child_alive {
+                // Safety: the child resource is still alive, so its user data has not been freed
+                unsafe { (*child_udata_ptr).data = child_data };
+            } else {
+                // The callback destroyed the object it was creating (for example by sending a
+                // destructor event on it), which already freed its user data. The returned object
+                // data was never stored, so notify it of the destruction here.
+                HANDLE.with(|&(ref state_arc, data_ptr)| {
+                    // Safety: the data pointer has been set by outside code and is valid
+                    let data = unsafe { &mut *(data_ptr as *mut D) };
+                    child_data.destroyed(
+                        &Handle { handle: InnerHandle { state: state_arc.clone() } },
+                        data,
+                        &ClientId { id: client_id.clone() },
+                        &ObjectId { id: child_id },
+                    );
+                });
+            }
+        }
         (Some((child_id, _)), None) => {
             // Accept a missing object data if a protocol error occurred (and the object is already dead)
             if client_id.alive.load(Ordering::Acquire) {
